@@ -3,7 +3,7 @@ Theme Name: Les Randos de Nono
 Author: Arnaud Senegas
 Author URI: https://les-randos-de-nono.infinityfreeapp.com/
 Description: Carnet de randonnée — épuré, blanc, accents orange, traces GPX, météo en temps réel.
-Version: 6.15
+Version: 6.16
 License: GNU General Public License v2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: rando-nono
@@ -925,7 +925,7 @@ a.card-title { display: block; }
 .simple-page .card { background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-1), var(--hairline); padding: 1.4rem; margin-top: 1rem; }
 
 /* ══════════════════════ PAGE ARTICLE / GUIDE DE RANDOS ══════════════════════ */
-.article-cover { max-width: 900px; margin: 0 0 2.5rem; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-2); }
+.article-cover { max-width: 760px; margin: 0 auto 2.5rem; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-2); }
 .article-cover img { width: 100%; height: auto; display: block; }
 .article-body { max-width: 760px; margin: 0 auto 3rem; }
 .article-body h2 { font-size: 1.35rem; color: var(--accent); margin: 2.25rem 0 0.85rem; }

@@ -127,11 +127,12 @@ function rando_nono_extract_number( $text ) {
  * cache aveugle.
  */
 function rando_nono_get_homepage_stats() {
-    $cached = get_transient( 'rando_nono_homepage_stats_v2' );
+    $cached = get_transient( 'rando_nono_homepage_stats_v3' );
     if ( false !== $cached ) return $cached;
 
     $regions         = array();
     $departements    = array();
+    $cartes_region   = array();
     $total_km        = 0;
     $total_deniv_pos = 0;
     $total_deniv_neg = 0;
@@ -155,6 +156,10 @@ function rando_nono_get_homepage_stats() {
                 $dep = trim( $dm[1] );
                 $departements[ $dep ] = isset( $departements[ $dep ] ) ? $departements[ $dep ] + 1 : 1;
             }
+            $carte = rando_nono_region_de_rando( $lieu_court );
+            if ( null !== $carte ) {
+                $cartes_region[ $carte ] = isset( $cartes_region[ $carte ] ) ? $cartes_region[ $carte ] + 1 : 1;
+            }
 
             $total_km       += abs( rando_nono_extract_number( get_post_meta( $sid, 'rando_distance', true ) ) );
             $total_deniv_pos += abs( rando_nono_extract_number( get_post_meta( $sid, 'rando_denivele', true ) ) );
@@ -169,8 +174,9 @@ function rando_nono_get_homepage_stats() {
         'deniv_neg'     => $total_deniv_neg,
         'regions_count' => count( $regions ),
         'departements'  => $departements,
+        'cartes_region' => $cartes_region,
     );
-    set_transient( 'rando_nono_homepage_stats_v2', $stats, DAY_IN_SECONDS );
+    set_transient( 'rando_nono_homepage_stats_v3', $stats, DAY_IN_SECONDS );
     return $stats;
 }
 
@@ -189,22 +195,46 @@ function rando_nono_departements_libelle( $stats ) {
  * Cartes « Randonner par région » de l'accueil. Chaque région renvoie vers sa
  * page de synthèse si elle existe, sinon vers la liste des randonnées. Une
  * région sans rando publiée n'est pas affichée.
+ *
+ * Une rando appartient à la PREMIÈRE région qui la reconnaît : d'abord par un
+ * mot de son lieu court (« lieux »), puis par son département (« deps »).
+ * Les Cévennes passent donc avant « Gard et Larzac » : « Mont Aigoual (Gard) »
+ * rejoint les Cévennes, « Étang du Scamandre (Gard) » reste dans le Gard.
+ * Ne pas réordonner sans vérifier ce partage.
  */
 function rando_nono_regions_defs() {
     return array(
+        array( 'titre' => 'Cévennes', 'deps' => array( 'Lozère' ), 'lieux' => array( 'Aigoual', 'Lozère', 'Cévennes' ), 'texte' => 'Aigoual et mont Lozère', 'page' => 'randonnees-cevennes-aigoual-mont-lozere', 'type' => 'page', 'mot' => 'randos' ),
         array( 'titre' => 'Hérault', 'deps' => array( 'Hérault' ), 'texte' => 'Garrigue, cirques et bivouacs', 'page' => 'les-plus-belles-randonnees-de-lherault', 'type' => 'page', 'mot' => 'randos' ),
         array( 'titre' => 'Val-d’Isère et Tignes', 'deps' => array( 'Savoie' ), 'texte' => 'Lacs d’altitude en famille', 'page' => 'randonnees-faciles-val-d-isere-tignes', 'type' => 'post', 'mot' => 'balades' ),
         array( 'titre' => 'Gard et Larzac', 'deps' => array( 'Gard', 'Aveyron' ), 'texte' => 'Camargue, Mer des Rochers, Canalettes', 'page' => 'etang-du-scamandrenie', 'type' => 'randonnee', 'mot' => 'randos', 'liste' => true ),
     );
 }
 
+/**
+ * Index, dans rando_nono_regions_defs(), de la région d'une rando d'après son
+ * lieu court (« Mont Aigoual (Gard) »), ou null si aucune ne la reconnaît.
+ */
+function rando_nono_region_de_rando( $lieu_court ) {
+    $lieu_court = (string) $lieu_court;
+    $dep = preg_match( '/\(([^)]+)\)\s*$/u', $lieu_court, $m ) ? trim( $m[1] ) : '';
+    foreach ( rando_nono_regions_defs() as $i => $d ) {
+        if ( ! empty( $d['lieux'] ) ) {
+            foreach ( $d['lieux'] as $mot ) {
+                if ( false !== mb_stripos( $lieu_court, $mot ) ) return $i;
+            }
+        }
+        if ( '' !== $dep && in_array( $dep, $d['deps'], true ) ) return $i;
+    }
+    return null;
+}
+
 function rando_nono_regions_accueil( $stats ) {
-    $deps = isset( $stats['departements'] ) ? $stats['departements'] : array();
+    $cartes = isset( $stats['cartes_region'] ) ? $stats['cartes_region'] : array();
     $defs = rando_nono_regions_defs();
     $out = array();
-    foreach ( $defs as $d ) {
-        $n = 0;
-        foreach ( $d['deps'] as $dep ) $n += isset( $deps[ $dep ] ) ? $deps[ $dep ] : 0;
+    foreach ( $defs as $i => $d ) {
+        $n = isset( $cartes[ $i ] ) ? $cartes[ $i ] : 0;
         if ( ! $n ) continue;
         $cible = get_page_by_path( $d['page'], OBJECT, $d['type'] );
         $url   = ( $cible && empty( $d['liste'] ) ) ? get_permalink( $cible ) : get_post_type_archive_link( 'randonnee' );
@@ -248,7 +278,7 @@ function rando_nono_get_archive_filter_bounds() {
 }
 
 function rando_nono_bust_homepage_stats_cache() {
-    delete_transient( 'rando_nono_homepage_stats' ); delete_transient( 'rando_nono_homepage_stats_v2' );
+    delete_transient( 'rando_nono_homepage_stats' ); delete_transient( 'rando_nono_homepage_stats_v2' ); delete_transient( 'rando_nono_homepage_stats_v3' );
     update_option( 'rando_nono_related_v', (int) get_option( 'rando_nono_related_v', 1 ) + 1, false );
     delete_transient( 'rando_nono_archive_filter_bounds' );
 }
@@ -269,12 +299,17 @@ add_action( 'before_delete_post', function( $post_id ) {
 function rando_nono_fil_region( $post_id ) {
     $lc = (string) get_post_meta( $post_id, 'rando_lieu_court', true );
     if ( ! preg_match( '/\(([^)]+)\)\s*$/u', $lc, $m ) ) return null;
-    $dep = trim( $m[1] );
-    foreach ( rando_nono_regions_defs() as $d ) {
-        if ( ! in_array( $dep, $d['deps'], true ) || ! empty( $d['liste'] ) ) continue;
+    $dep  = trim( $m[1] );
+    $defs = rando_nono_regions_defs();
+    $i    = rando_nono_region_de_rando( $lc );
+    if ( null !== $i && empty( $defs[ $i ]['liste'] ) ) {
+        $d     = $defs[ $i ];
         $cible = get_page_by_path( $d['page'], OBJECT, $d['type'] );
         if ( $cible && 'publish' === get_post_status( $cible ) ) {
-            return array( 'nom' => $dep, 'url' => get_permalink( $cible ) );
+            // Le guide d'une région nommée (« Cévennes ») porte son nom ; celui
+            // d'un département (« Hérault ») garde le nom du département.
+            $nom = empty( $d['lieux'] ) ? $dep : $d['titre'];
+            return array( 'nom' => $nom, 'url' => get_permalink( $cible ) );
         }
     }
     return array( 'nom' => $dep, 'url' => add_query_arg( 'departement', rawurlencode( $dep ), get_post_type_archive_link( 'randonnee' ) ) );
